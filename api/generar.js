@@ -2,7 +2,7 @@ export const config = {
   maxDuration: 300,
 };
 
-const MODEL_NAME = 'gemini-3.8-flash';
+const MODELS_TO_TRY = ['gemini-3.8-flash', 'gemini-2.5-flash'];
 
 // Memoria temporal en el servidor para bloquear abusos por IP aunque borren cookies
 const ipUsageMap = new Map();
@@ -119,7 +119,7 @@ export default async function handler(req, res) {
     const limitCheck = checkAndIncrementIpLimit(clientIp);
     if (!limitCheck.allowed) {
       return res.status(403).json({
-        error: 'Has alcanzado tus 3 pruebas gratuitas de hoy. Actualiza a ViralScript Pro para acceso ilimitado.',
+        error: 'Has alcanzado tus 3 pruebas gratuitas de hoy. Actualiza a RetenScript Pro para acceso ilimitado.',
         limitReached: true,
       });
     }
@@ -136,7 +136,7 @@ export default async function handler(req, res) {
 
   // Bloqueo de funciones exclusivas Pro en el servidor
   if (customStyle && customStyle.trim() && !isPro) {
-    return res.status(403).json({ error: 'El Clonador de Estilo Personal ("Mi Voz") es exclusivo de ViralScript Pro.' });
+    return res.status(403).json({ error: 'El Clonador de Estilo Personal ("Mi Voz") es exclusivo de RetenScript Pro.' });
   }
 
   const styleInstruction =
@@ -177,33 +177,35 @@ export default async function handler(req, res) {
     });
   }
 
-  const apiUrl = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/'].join('.') + MODEL_NAME + ':generateContent?key=' + process.env.GEMINI_API_KEY;
+  let lastError = 'Error al comunicarse con la IA.';
 
   try {
-    const geminiResp = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents: [{ role: 'user', parts: userParts }],
-        generationConfig: { temperature: 0.9 },
-      }),
-    });
+    for (const currentModel of MODELS_TO_TRY) {
+      const apiUrl = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/'].join('.') + currentModel + ':generateContent?key=' + process.env.GEMINI_API_KEY;
 
-    const data = await geminiResp.json();
-    if (!geminiResp.ok) {
-      const msg = data?.error?.message || `Error HTTP ${geminiResp.status} de Gemini`;
-      return res.status(geminiResp.status).json({ error: msg });
+      const geminiResp = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+          contents: [{ role: 'user', parts: userParts }],
+          generationConfig: { temperature: 0.9 },
+        }),
+      });
+
+      const data = await geminiResp.json();
+      if (geminiResp.ok) {
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+        if (text) {
+          return res.status(200).json({ text, isPro });
+        }
+      }
+      lastError = data?.error?.message || `Error HTTP ${geminiResp.status}`;
     }
 
-    const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-    if (!text) {
-      return res.status(502).json({ error: 'Gemini no devolvió texto en la respuesta.' });
-    }
-
-    return res.status(200).json({ text, isPro });
+    return res.status(503).json({ error: lastError });
   } catch (err) {
     console.error('Error llamando a Gemini:', err);
-    return res.status(500).json({ error: err.message || 'Error interno al generar el guion.' });
+    return res.status(500).json({ error: err.message || 'Error interno del servidor.' });
   }
 }
