@@ -57,6 +57,9 @@
         <span class="font-display font-semibold text-lg tracking-tight">Viral<span class="grad-text">Script</span></span>
       </div>
       <div class="flex items-center gap-2.5">
+        <button type="button" id="history-btn" class="flex items-center gap-1 text-xs font-medium bg-surface2 border border-edge rounded-full px-3 py-1.5 hover:border-cyan/50 transition">
+          🕒 Historial
+        </button>
         <button type="button" id="usage-pill" class="flex items-center gap-1.5 text-xs font-medium bg-surface2 border border-edge rounded-full px-3 py-1.5 hover:border-mute/40 transition">
           <span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
           <span id="usage-text">3/3 guiones gratis hoy</span>
@@ -105,6 +108,19 @@
               <textarea id="nuevo-tema" rows="2" placeholder="Ej: rutina matutina de un piloto de avión"
                 class="w-full bg-transparent px-4 py-3 text-sm placeholder-mute/60 resize-none rounded-xl"></textarea>
             </div>
+          </div>
+        </div>
+
+        <div id="custom-style-wrap" class="hidden rounded-xl border border-gold/30 bg-gold/5 overflow-hidden">
+          <button type="button" id="custom-style-toggle" aria-expanded="false" aria-controls="custom-style-panel"
+            class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium hover:bg-gold/5 transition">
+            <span class="text-gold">✦ Mi Voz <span class="text-xs text-mute">· Pro</span></span>
+            <span id="custom-style-chevron" class="text-gold">＋</span>
+          </button>
+          <div id="custom-style-panel" class="hidden px-4 pb-4">
+            <label for="custom-style" class="block text-xs text-mute mb-2">Pega 1 o 2 guiones tuyos para que la IA tome tu estilo como referencia.</label>
+            <textarea id="custom-style" rows="5" maxlength="12000" placeholder="Pega aquí ejemplos de tu voz y estilo..."
+              class="w-full bg-surface2 border border-edge rounded-xl px-3 py-2.5 text-sm placeholder-mute/60 resize-y focus:border-gold/50 transition"></textarea>
           </div>
         </div>
 
@@ -170,6 +186,7 @@
           <div class="flex gap-1 p-1 bg-surface2 border border-edge rounded-xl text-sm" id="result-tabs">
             <button type="button" data-tab="completo" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Guion Completo</button>
             <button type="button" data-tab="voz" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Voz Limpia (TTS)</button>
+            <button type="button" data-tab="prompts" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Prompts Visuales ✦</button>
             <button type="button" data-tab="kit" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Kit Viral</button>
           </div>
           <button id="copy-btn" class="text-xs font-medium border border-edge rounded-lg px-3 py-2 hover:border-cyan/50 transition whitespace-nowrap">
@@ -183,7 +200,19 @@
             <div class="flex items-center gap-2 mb-4 text-xs font-medium text-cyan bg-cyan/10 border border-cyan/30 rounded-full px-3 py-1.5 w-fit">
               <span id="word-count-badge">🎙️ 0 palabras · ~0s de narración</span>
             </div>
+            <div class="flex gap-2 mb-4">
+              <button type="button" id="speak-btn" class="rounded-lg bg-cyan/10 border border-cyan/30 px-3 py-2 text-xs font-semibold text-cyan hover:bg-cyan/15 transition">🔊 Escuchar voz</button>
+              <button type="button" id="stop-speech-btn" class="rounded-lg border border-edge px-3 py-2 text-xs font-semibold text-mute hover:text-ink hover:border-mute/40 transition">⏹️ Detener</button>
+            </div>
             <div id="voice-content" class="border border-edge bg-surface2 rounded-xl p-5 text-sm leading-relaxed text-mute whitespace-pre-wrap"></div>
+          </div>
+          <div id="panel-prompts" class="tab-panel hidden">
+            <div id="prompts-content" class="border border-edge bg-surface2 rounded-xl p-5 text-sm leading-relaxed text-mute whitespace-pre-wrap"></div>
+            <div id="prompts-pro-gate" class="hidden mt-4 rounded-xl border border-gold/50 bg-gold/10 p-5 text-center">
+              <p class="font-display font-semibold text-gold">✦ Desbloquea todos los prompts visuales</p>
+              <p class="text-xs text-mute mt-1 mb-4">La vista previa muestra las primeras 5 líneas. Activa Pro para ver el resto.</p>
+              <button type="button" id="prompts-upgrade-btn" class="rounded-lg bg-gradient-to-r from-gold to-amber-300 px-4 py-2 text-xs font-semibold text-base hover:opacity-90 transition">✨ Abrir Pro</button>
+            </div>
           </div>
           <div id="panel-kit" class="tab-panel hidden">
             <div id="kit-content" class="border border-edge bg-surface2 rounded-xl p-5 text-sm leading-relaxed text-mute whitespace-pre-wrap"></div>
@@ -207,6 +236,7 @@
         <li class="flex gap-2"><span class="text-gold">✓</span><span>Guiones ilimitados, todos los días</span></li>
         <li class="flex gap-2"><span class="text-gold">✓</span><span>Exportación directa a CapCut y ElevenLabs</span></li>
         <li class="flex gap-2"><span class="text-gold">✓</span><span>Historial y biblioteca de guiones guardados</span></li>
+        <li class="flex gap-2"><span class="text-gold">✓</span><span>Prompts visuales completos y clonador de voz “Mi Voz”</span></li>
       </ul>
 
       <!-- TODO: reemplaza esta URL por el checkout real de tu producto en Lemon Squeezy -->
@@ -227,15 +257,75 @@
     </div>
   </div>
 
+  <!-- History modal -->
+  <div id="history-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <div id="history-backdrop" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <div class="relative bg-surface border border-edge rounded-2xl p-6 max-w-2xl w-full max-h-[85vh] flex flex-col">
+      <button type="button" id="history-close" class="absolute top-4 right-4 text-mute hover:text-ink text-sm" aria-label="Cerrar historial">✕</button>
+      <h2 id="history-title" class="font-display text-xl font-semibold mb-1">🕒 Historial</h2>
+      <p class="text-sm text-mute mb-5">Tus últimos 15 guiones generados se guardan en este navegador.</p>
+      <div id="history-list" class="space-y-3 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
 <script>
   let selectedPlatform = null;
   let selectedTone = null;
   let currentMode = 'idea';
   let activeResultTab = 'completo';
-  let textByTab = { completo: '', voz: '', kit: '' };
+  let textByTab = { completo: '', voz: '', prompts: '', kit: '' };
   const FREE_LIMIT = 3;
-  let freeUsed = 0;
+  const DAILY_USAGE_KEY = 'viralscript_daily_usage_v1';
+  const SCRIPT_HISTORY_KEY = 'viralscript_script_history_v1';
+  function localDateKey(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  function loadDailyUsage() {
+    const today = localDateKey();
+    try {
+      const saved = JSON.parse(localStorage.getItem(DAILY_USAGE_KEY) || 'null');
+      if (saved && saved.date === today && Number.isFinite(saved.used)) {
+        return { date: today, used: Math.max(0, Math.min(FREE_LIMIT, Math.floor(saved.used))) };
+      }
+    } catch (err) {
+      console.warn('No se pudo leer el límite diario guardado:', err);
+    }
+    try { localStorage.setItem(DAILY_USAGE_KEY, JSON.stringify({ date: today, used: 0 })); } catch (err) {
+      console.warn('No se pudo guardar el límite diario:', err);
+    }
+    return { date: today, used: 0 };
+  }
+  function saveDailyUsage() {
+    try { localStorage.setItem(DAILY_USAGE_KEY, JSON.stringify({ date: usageDate, used: freeUsed })); } catch (err) {
+      console.warn('No se pudo guardar el límite diario:', err);
+    }
+  }
+  function ensureCurrentUsageDate() {
+    const today = localDateKey();
+    if (today !== usageDate) {
+      usageDate = today;
+      freeUsed = 0;
+      saveDailyUsage();
+    }
+  }
+  function loadScriptHistory() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SCRIPT_HISTORY_KEY) || '[]');
+      return Array.isArray(saved) ? saved.filter(item => item && typeof item.rawText === 'string').slice(0, 15) : [];
+    } catch (err) {
+      console.warn('No se pudo leer el historial guardado:', err);
+      return [];
+    }
+  }
+  let usageDate = localDateKey();
+  const dailyUsage = loadDailyUsage();
+  usageDate = dailyUsage.date;
+  let freeUsed = dailyUsage.used;
   let isPro = false;
+  let lastGeneratedText = '';
 
   const form = document.getElementById('script-form');
   const formError = document.getElementById('form-error');
@@ -287,6 +377,7 @@
 
   // ---------- Freemium usage ----------
   function paintUsage() {
+    ensureCurrentUsageDate();
     if (isPro) return;
     const remaining = Math.max(FREE_LIMIT - freeUsed, 0);
     document.getElementById('usage-text').textContent = `${remaining}/${FREE_LIMIT} guiones gratis hoy`;
@@ -299,14 +390,25 @@
   function setProState(active) {
     isPro = active;
     const upgradeBtn = document.getElementById('upgrade-btn');
+    document.getElementById('custom-style-wrap').classList.toggle('hidden', !active);
     if (active) {
       document.getElementById('usage-text').textContent = '✨ Pro ilimitado';
       upgradeBtn.classList.add('hidden');
+      document.getElementById('custom-style').disabled = false;
     } else {
       upgradeBtn.classList.remove('hidden');
+      document.getElementById('custom-style').disabled = true;
       paintUsage();
     }
+    if (lastGeneratedText) renderPrompts(lastGeneratedText);
   }
+  document.getElementById('custom-style-toggle').addEventListener('click', () => {
+    if (!isPro) { openProModal(); return; }
+    const panel = document.getElementById('custom-style-panel');
+    const expanded = panel.classList.toggle('hidden') === false;
+    document.getElementById('custom-style-toggle').setAttribute('aria-expanded', String(expanded));
+    document.getElementById('custom-style-chevron').textContent = expanded ? '−' : '＋';
+  });
 
   // ---------- Pro modal ----------
   const proModal = document.getElementById('pro-modal');
@@ -316,6 +418,70 @@
   document.getElementById('usage-pill').addEventListener('click', () => { if (!isPro) openProModal(); });
   document.getElementById('pro-close').addEventListener('click', closeProModal);
   document.getElementById('pro-backdrop').addEventListener('click', closeProModal);
+
+  // ---------- Local script history ----------
+  const historyModal = document.getElementById('history-modal');
+  function closeHistory() { historyModal.classList.add('hidden'); }
+  function renderHistoryList() {
+    const list = document.getElementById('history-list');
+    list.replaceChildren();
+    const entries = loadScriptHistory();
+    if (!entries.length) {
+      const empty = document.createElement('p');
+      empty.className = 'rounded-xl border border-edge bg-surface2 p-5 text-sm text-mute text-center';
+      empty.textContent = 'Todavía no hay guiones guardados. Los guiones nuevos aparecerán aquí.';
+      list.appendChild(empty);
+      return;
+    }
+    entries.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'rounded-xl border border-edge bg-surface2 p-4';
+      const heading = document.createElement('h3');
+      heading.className = 'font-display font-semibold text-sm text-ink';
+      heading.textContent = item.label || 'Guion generado';
+      const meta = document.createElement('p');
+      meta.className = 'text-xs text-mute mt-1';
+      const date = new Date(item.createdAt);
+      const dateLabel = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+      meta.textContent = [dateLabel, item.platform, item.tono].filter(Boolean).join(' · ');
+      const preview = document.createElement('p');
+      preview.className = 'text-xs text-mute mt-3 leading-relaxed';
+      preview.textContent = item.rawText.replace(/\s+/g, ' ').slice(0, 220) + (item.rawText.length > 220 ? '…' : '');
+      const openButton = document.createElement('button');
+      openButton.type = 'button';
+      openButton.className = 'mt-3 rounded-lg border border-cyan/30 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/10 transition';
+      openButton.textContent = 'Abrir guion';
+      openButton.addEventListener('click', () => openHistoryEntry(item));
+      card.append(heading, meta, preview, openButton);
+      list.appendChild(card);
+    });
+  }
+  function openHistoryEntry(item) {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (item.request) {
+      currentMode = item.request.mode === 'clone' ? 'clone' : 'idea';
+      if (currentMode === 'clone') {
+        document.getElementById('transcript').value = item.request.transcript || '';
+        document.getElementById('nuevo-tema').value = item.request.nuevoTema || '';
+      } else {
+        document.getElementById('tema').value = item.request.tema || '';
+      }
+      paintMode();
+    }
+    if (item.platformValue) selectedPlatform = item.platformValue;
+    if (item.tono) selectedTone = item.tono;
+    paintPlatform();
+    paintTone();
+    renderResult(item.rawText);
+    closeHistory();
+    setState('result');
+  }
+  document.getElementById('history-btn').addEventListener('click', () => {
+    renderHistoryList();
+    historyModal.classList.remove('hidden');
+  });
+  document.getElementById('history-close').addEventListener('click', closeHistory);
+  document.getElementById('history-backdrop').addEventListener('click', closeHistory);
 
   // ---------- Verificación de licencia ----------
   async function verifyLicenseKey(key) {
@@ -364,7 +530,7 @@
   // ---------- Result tabs ----------
   const tabButtons = document.querySelectorAll('.tab-btn');
   const copyBtn = document.getElementById('copy-btn');
-  const copyLabels = { completo: 'Copiar guion completo', voz: 'Copiar voz limpia', kit: 'Copiar kit viral' };
+  const copyLabels = { completo: 'Copiar guion completo', voz: 'Copiar voz limpia', prompts: 'Copiar prompts visuales', kit: 'Copiar kit viral' };
 
   function paintResultTabs() {
     tabButtons.forEach(btn => {
@@ -373,10 +539,36 @@
     });
     document.getElementById('panel-completo').classList.toggle('hidden', activeResultTab !== 'completo');
     document.getElementById('panel-voz').classList.toggle('hidden', activeResultTab !== 'voz');
+    document.getElementById('panel-prompts').classList.toggle('hidden', activeResultTab !== 'prompts');
     document.getElementById('panel-kit').classList.toggle('hidden', activeResultTab !== 'kit');
     copyBtn.textContent = copyLabels[activeResultTab];
   }
-  tabButtons.forEach(btn => btn.addEventListener('click', () => { activeResultTab = btn.dataset.tab; paintResultTabs(); }));
+  tabButtons.forEach(btn => btn.addEventListener('click', () => {
+    if (activeResultTab === 'voz' && btn.dataset.tab !== 'voz' && window.speechSynthesis) window.speechSynthesis.cancel();
+    activeResultTab = btn.dataset.tab;
+    paintResultTabs();
+  }));
+
+  document.getElementById('prompts-upgrade-btn').addEventListener('click', openProModal);
+
+  document.getElementById('speak-btn').addEventListener('click', () => {
+    if (!textByTab.voz) return;
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+      document.getElementById('speak-btn').textContent = 'La lectura de voz no está disponible';
+      setTimeout(() => { document.getElementById('speak-btn').textContent = '🔊 Escuchar voz'; }, 2200);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new window.SpeechSynthesisUtterance(textByTab.voz);
+    utterance.lang = 'es-ES';
+    window.speechSynthesis.speak(utterance);
+  });
+  document.getElementById('stop-speech-btn').addEventListener('click', () => {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  });
+  window.addEventListener('pagehide', () => {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  });
 
   copyBtn.addEventListener('click', async () => {
     const tabAtClick = activeResultTab;
@@ -412,7 +604,30 @@
       .trim();
   }
 
+  function renderPrompts(rawText) {
+    const prompts = extractSection(rawText, 'PROMPTS VISUALES');
+    const content = document.getElementById('prompts-content');
+    const gate = document.getElementById('prompts-pro-gate');
+    if (!prompts) {
+      textByTab.prompts = '';
+      content.innerHTML = inlineFormat('(sin contenido para esta sección)');
+      gate.classList.add('hidden');
+      return;
+    }
+    if (isPro) {
+      textByTab.prompts = prompts;
+      content.innerHTML = inlineFormat(prompts);
+      gate.classList.add('hidden');
+      return;
+    }
+    const preview = prompts.split(/\r?\n/).slice(0, 5).join('\n');
+    textByTab.prompts = preview;
+    content.innerHTML = inlineFormat(preview || '(sin contenido para esta sección)');
+    gate.classList.remove('hidden');
+  }
+
   function renderResult(rawText) {
+    lastGeneratedText = rawText;
     const ganchos = extractSection(rawText, 'GANCHOS INICIALES');
     const guion = extractSection(rawText, 'GUION DESARROLLADO');
     const vozRaw = extractSection(rawText, 'VOZ LIMPIA');
@@ -443,6 +658,7 @@
     document.getElementById('word-count-badge').textContent = `🎙️ ${wordCount} palabras · ~${durationLabel} de narración (150 ppm)`;
 
     document.getElementById('kit-content').innerHTML = inlineFormat(kit || '(sin contenido para esta sección)');
+    renderPrompts(rawText);
 
     activeResultTab = 'completo';
     paintResultTabs();
@@ -476,7 +692,13 @@
     const platformBtn = document.querySelector(`.platform-btn[data-value="${selectedPlatform}"]`);
     const platformLabel = platformBtn.querySelector('span').textContent;
     const duration = platformBtn.dataset.duration;
-    const base = { platformLabel, duration, tono: selectedTone };
+    const base = {
+      platformLabel,
+      duration,
+      tono: selectedTone,
+      customStyle: isPro ? document.getElementById('custom-style').value.trim() : '',
+      licenseKey: localStorage.getItem('viralscript_license_key') || '',
+    };
 
     if (currentMode === 'clone') {
       return {
@@ -499,6 +721,7 @@
     e.preventDefault();
     formError.classList.add('hidden');
 
+    ensureCurrentUsageDate();
     if (!isPro && freeUsed >= FREE_LIMIT) { openProModal(); return; }
 
     if (currentMode === 'idea') {
@@ -509,6 +732,8 @@
     }
     if (!selectedPlatform) { showFormError('Selecciona una plataforma.'); return; }
     if (!selectedTone) { showFormError('Selecciona un tono.'); return; }
+
+    const requestBody = buildRequestBody();
 
     submitBtn.disabled = true;
     setState('loading');
@@ -525,14 +750,38 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify(buildRequestBody()),
+        body: JSON.stringify(requestBody),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `Error HTTP ${response.status}`);
       if (!data.text) throw new Error('El servidor no devolvió texto.');
 
       renderResult(data.text);
-      if (!isPro) freeUsed++;
+      const historyEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        createdAt: new Date().toISOString(),
+        label: requestBody.mode === 'clone' ? (requestBody.nuevoTema || 'Guion clonado') : (requestBody.tema || 'Guion generado'),
+        platform: requestBody.platformLabel,
+        platformValue: selectedPlatform,
+        tono: requestBody.tono,
+        rawText: data.text,
+        request: {
+          mode: requestBody.mode,
+          transcript: requestBody.transcript || '',
+          nuevoTema: requestBody.nuevoTema || '',
+          tema: requestBody.tema || '',
+        },
+      };
+      const history = loadScriptHistory();
+      history.unshift(historyEntry);
+      try { localStorage.setItem(SCRIPT_HISTORY_KEY, JSON.stringify(history.slice(0, 15))); } catch (err) {
+        console.warn('No se pudo guardar el historial:', err);
+      }
+      if (!isPro) {
+        ensureCurrentUsageDate();
+        freeUsed++;
+        saveDailyUsage();
+      }
       setState('result');
     } catch (err) {
       console.error('Error al generar el guion:', err);
