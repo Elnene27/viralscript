@@ -174,7 +174,8 @@ export default async function handler(req, res) {
     });
   }
 
-  const apiUrl = `https://googleapis.com{MODEL_NAME}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+ const apiUrl = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/'].join('.') + MODEL_NAME + ':generateContent?key=' + process.env.GEMINI_API_KEY;
+
 
   try {
     const geminiResp = await fetch(apiUrl, {
