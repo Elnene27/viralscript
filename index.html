@@ -854,7 +854,7 @@
       console.error('Error al generar el guion:', err);
       const isAbort = err.name === 'AbortError';
       document.getElementById('error-text').textContent = isAbort
-        ? 'La solicitud tardó demasiado (más de 2 minutos). Intenta de nuevo o revisa los logs de la función en Vercel.'
+        ? 'El video de referencia es muy largo o el servidor está ocupado. Intenta con un video más corto o vuelve a intentarlo en unos segundos'
         : (err.message || 'Error de conexión con el servidor.');
       setState('error');
     } finally {
