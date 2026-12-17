@@ -3,7 +3,7 @@ export const config = {
 };
 
 const MODELS_TO_TRY = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-pro'];
-// Memoria temporal en el servidor para bloquear abusos por IP aunque borren cookies
+
 const ipUsageMap = new Map();
 const MAX_FREE_PER_DAY = 3;
 
@@ -72,22 +72,23 @@ async function verifyLicenseKey(key) {
     return true;
   }
 
+  if (!process.env.WHOP_API_KEY) return false;
+
   try {
-    const params = new URLSearchParams();
-    params.append('license_key', trimmed);
-    const lsUrl = ['https://api', 'lemonsqueezy', 'com/v1/licenses/validate'].join('.');
-    const resp = await fetch(lsUrl, {
-      method: 'POST',
+    const endpoint = trimmed.startsWith('pay_')
+      ? ['https://api', 'whop', 'com/api/v1/payments/'].join('.') + encodeURIComponent(trimmed)
+      : ['https://api', 'whop', 'com/api/v1/memberships/'].join('.') + encodeURIComponent(trimmed);
+
+    const resp = await fetch(endpoint, {
       headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: 'Bearer ' + process.env.WHOP_API_KEY.trim(),
       },
-      body: params.toString(),
     });
+    if (!resp.ok) return false;
     const data = await resp.json();
-    return !!data.valid;
+    return Boolean(data && (data.valid === true || data.status === 'active' || data.status === 'completed' || data.status === 'paid'));
   } catch (err) {
-    console.error('Error validando con Lemon Squeezy:', err);
+    console.error('Error validando con Whop:', err);
     return false;
   }
 }
@@ -111,7 +112,6 @@ export default async function handler(req, res) {
 
   const isPro = await verifyLicenseKey(body.licenseKey);
 
-  // Seguridad estricta por IP si NO es Pro (evita que borren cookies para tener usos infinitos)
   if (!isPro) {
     const forwarded = req.headers['x-forwarded-for'];
     const clientIp = forwarded ? forwarded.split(',')[0].trim() : req.socket?.remoteAddress || 'unknown';
@@ -133,7 +133,6 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Faltan datos de plataforma o tono.' });
   }
 
-  // Bloqueo de funciones exclusivas Pro en el servidor
   if (customStyle && customStyle.trim() && !isPro) {
     return res.status(403).json({ error: 'El Clonador de Estilo Personal ("Mi Voz") es exclusivo de RetenScript Pro.' });
   }
