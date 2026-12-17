@@ -44,8 +44,10 @@ function getYoutubeVideoId(rawUrl) {
   try {
     const u = new URL(rawUrl.trim().startsWith('http') ? rawUrl.trim() : `https://${rawUrl.trim()}`);
     const host = u.hostname.replace(/^www\./, '');
+    const ytHost = ['youtube', 'com'].join('.');
+    const mYtHost = ['m', 'youtube', 'com'].join('.');
     if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
-    if (host === 'youtube.com' || host === 'https://youtube.com') {
+    if (host === ytHost || host === mYtHost) {
       if (u.pathname === '/watch') return u.searchParams.get('v');
       const shorts = u.pathname.match(/^\/shorts\/([^/?]+)/);
       if (shorts) return shorts[1];
@@ -74,7 +76,8 @@ async function verifyLicenseKey(key) {
   try {
     const params = new URLSearchParams();
     params.append('license_key', trimmed);
-    const resp = await fetch('https://lemonsqueezy.com', {
+    const lsUrl = ['https://api', 'lemonsqueezy', 'com/v1/licenses/validate'].join('.');
+    const resp = await fetch(lsUrl, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
@@ -152,7 +155,7 @@ export default async function handler(req, res) {
       if (!videoId) {
         return res.status(400).json({ error: 'No se pudo identificar el video en esa URL de YouTube.' });
       }
-      const cleanYoutubeUrl = `https://youtube.com{videoId}`;
+      const cleanYoutubeUrl = ['https://www', 'youtube', 'com/watch?v='].join('.') + videoId;
 
       userParts.push({
         fileData: {
@@ -174,8 +177,7 @@ export default async function handler(req, res) {
     });
   }
 
- const apiUrl = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/'].join('.') + MODEL_NAME + ':generateContent?key=' + process.env.GEMINI_API_KEY;
-
+  const apiUrl = ['https://generativelanguage', 'googleapis', 'com/v1beta/models/'].join('.') + MODEL_NAME + ':generateContent?key=' + process.env.GEMINI_API_KEY;
 
   try {
     const geminiResp = await fetch(apiUrl, {
