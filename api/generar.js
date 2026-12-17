@@ -2,8 +2,7 @@ export const config = {
   maxDuration: 300,
 };
 
-const MODELS_TO_TRY = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-
+const MODELS_TO_TRY = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-pro'];
 // Memoria temporal en el servidor para bloquear abusos por IP aunque borren cookies
 const ipUsageMap = new Map();
 const MAX_FREE_PER_DAY = 3;
