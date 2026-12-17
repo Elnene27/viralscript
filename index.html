@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ViralScript · Generador de guiones con IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          base: '#0A0B0F',
+          surface: '#13151B',
+          surface2: '#1B1E26',
+          edge: '#272B35',
+          ink: '#F1F2F4',
+          mute: '#9499A6',
+          cyan: '#25F4EE',
+          pink: '#FE2C55',
+          gold: '#F5B64C',
+        },
+        fontFamily: {
+          display: ['"Space Grotesk"', 'sans-serif'],
+          body: ['Inter', 'sans-serif'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body { background-color: #0A0B0F; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #272B35; border-radius: 99px; }
+  .grad-text { background: linear-gradient(90deg, #25F4EE, #FE2C55); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .grad-ring:focus-within { box-shadow: 0 0 0 1px #25F4EE, 0 0 0 4px rgba(37,244,238,0.15); }
+  @keyframes bar-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  .loading-bar::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, #25F4EE, #FE2C55, transparent); animation: bar-sweep 1.4s ease-in-out infinite; }
+  @keyframes dot-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
+  .dot { animation: dot-bounce 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: .15s; }
+  .dot:nth-child(3) { animation-delay: .3s; }
+  textarea:focus, button:focus-visible, input:focus-visible { outline: none; }
+</style>
+</head>
+<body class="min-h-screen font-body text-ink antialiased">
+
+  <!-- Header -->
+  <header class="border-b border-edge">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan to-pink flex items-center justify-center text-sm">⚡</div>
+        <span class="font-display font-semibold text-lg tracking-tight">Viral<span class="grad-text">Script</span></span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button type="button" id="usage-pill" class="flex items-center gap-1.5 text-xs font-medium bg-surface2 border border-edge rounded-full px-3 py-1.5 hover:border-mute/40 transition">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
+          <span id="usage-text">3/3 guiones gratis hoy</span>
+        </button>
+        <button type="button" id="upgrade-btn" class="flex items-center gap-1 text-xs font-semibold rounded-full pl-3 pr-3.5 py-2 bg-gradient-to-r from-gold to-amber-300 text-base hover:opacity-90 transition">
+          ✨ Mejorar a Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-10 grid lg:grid-cols-[420px_1fr] gap-8">
+
+    <!-- Form -->
+    <section class="lg:sticky lg:top-10 h-fit bg-surface border border-edge rounded-2xl p-6">
+
+      <div class="flex gap-1 p-1 bg-surface2 border border-edge rounded-xl mb-5 text-sm">
+        <button type="button" id="mode-idea-btn" class="mode-btn flex-1 rounded-lg py-2 font-medium transition">Crear desde idea</button>
+        <button type="button" id="mode-clone-btn" class="mode-btn flex-1 rounded-lg py-2 font-medium transition">Clonar video existente</button>
+      </div>
+
+      <h1 class="font-display text-xl font-semibold mb-1">Crea tu guion</h1>
+      <p class="text-sm text-mute mb-6" id="form-subtitle">Define la idea y deja que la IA estructure el gancho, el desarrollo y la edición.</p>
+
+      <form id="script-form" class="space-y-6">
+        <div id="block-idea">
+          <label for="tema" class="block text-sm font-medium mb-2">Tema del video o idea principal</label>
+          <div class="grad-ring rounded-xl border border-edge bg-surface2 transition">
+            <textarea id="tema" rows="4" placeholder="Ej: por qué el café te da más sueño si lo tomas mal preparado"
+              class="w-full bg-transparent px-4 py-3 text-sm placeholder-mute/60 resize-none rounded-xl"></textarea>
+          </div>
+        </div>
+
+        <div id="block-clone" class="hidden space-y-4">
+          <div>
+            <label for="transcript" class="block text-sm font-medium mb-2">Transcripción del video viral a clonar</label>
+            <div class="grad-ring rounded-xl border border-edge bg-surface2 transition">
+              <textarea id="transcript" rows="5" placeholder="Pega aquí la transcripción, o directamente un link de YouTube..."
+                class="w-full bg-transparent px-4 py-3 text-sm placeholder-mute/60 resize-none rounded-xl"></textarea>
+            </div>
+            <p class="text-xs text-mute mt-1.5">Si pegas un link de youtube.com o youtu.be, el servidor extrae los subtítulos automáticamente.</p>
+          </div>
+          <div>
+            <label for="nuevo-tema" class="block text-sm font-medium mb-2">Nuevo tema para aplicar esa estructura</label>
+            <div class="grad-ring rounded-xl border border-edge bg-surface2 transition">
+              <textarea id="nuevo-tema" rows="2" placeholder="Ej: rutina matutina de un piloto de avión"
+                class="w-full bg-transparent px-4 py-3 text-sm placeholder-mute/60 resize-none rounded-xl"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-sm font-medium mb-2">Plataforma</span>
+          <div class="grid grid-cols-2 gap-3" id="platform-group">
+            <button type="button" data-value="tiktok" data-duration="60 segundos"
+              class="platform-btn text-left rounded-xl border px-4 py-3 transition">
+              <span class="block font-medium text-sm">TikTok / Shorts</span>
+              <span class="block text-xs text-mute mt-0.5">Formato corto · 60s</span>
+            </button>
+            <button type="button" data-value="youtube" data-duration="8 a 10 minutos"
+              class="platform-btn text-left rounded-xl border px-4 py-3 transition">
+              <span class="block font-medium text-sm">YouTube largo</span>
+              <span class="block text-xs text-mute mt-0.5">Formato extenso · 8-10 min</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-sm font-medium mb-2">Tono</span>
+          <div class="flex flex-wrap gap-2" id="tone-group">
+            <button type="button" data-value="Misterio" class="tone-btn rounded-full border px-4 py-2 text-sm transition">Misterio</button>
+            <button type="button" data-value="Educativo" class="tone-btn rounded-full border px-4 py-2 text-sm transition">Educativo</button>
+            <button type="button" data-value="Storytelling" class="tone-btn rounded-full border px-4 py-2 text-sm transition">Storytelling</button>
+            <button type="button" data-value="Humor" class="tone-btn rounded-full border px-4 py-2 text-sm transition">Humor</button>
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn"
+          class="w-full rounded-xl bg-gradient-to-r from-cyan to-pink text-base font-semibold text-sm py-3.5 hover:opacity-90 transition">
+          Generar guion viral
+        </button>
+        <p id="form-error" class="hidden text-xs text-pink"></p>
+      </form>
+    </section>
+
+    <!-- Output -->
+    <section class="bg-surface border border-edge rounded-2xl p-6 lg:p-8 min-h-[480px] flex flex-col">
+      <div id="state-empty" class="m-auto text-center max-w-xs">
+        <div class="w-12 h-12 rounded-full bg-surface2 border border-edge flex items-center justify-center mx-auto mb-4 text-xl">🎬</div>
+        <p class="font-display font-medium">Tu kit de producción aparecerá aquí</p>
+        <p class="text-sm text-mute mt-1">Guion completo, voz lista para IA y títulos de alto CTR, en un solo lugar.</p>
+      </div>
+
+      <div id="state-loading" class="hidden m-auto text-center max-w-xs">
+        <div class="relative h-1 w-48 mx-auto bg-surface2 rounded-full overflow-hidden mb-5 loading-bar"></div>
+        <p id="loading-text" class="font-display text-sm">Analizando el gancho viral...</p>
+        <p class="flex justify-center gap-1.5 mt-3">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-mute"></span>
+          <span class="dot w-1.5 h-1.5 rounded-full bg-mute"></span>
+          <span class="dot w-1.5 h-1.5 rounded-full bg-mute"></span>
+        </p>
+      </div>
+
+      <div id="state-error" class="hidden m-auto text-center max-w-sm">
+        <p class="font-display font-medium text-pink">No se pudo generar el guion</p>
+        <p id="error-text" class="text-sm text-mute mt-2"></p>
+      </div>
+
+      <div id="state-result" class="hidden flex-1 flex flex-col min-h-0">
+        <div class="flex items-center justify-between mb-4 gap-3 flex-wrap">
+          <div class="flex gap-1 p-1 bg-surface2 border border-edge rounded-xl text-sm" id="result-tabs">
+            <button type="button" data-tab="completo" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Guion Completo</button>
+            <button type="button" data-tab="voz" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Voz Limpia (TTS)</button>
+            <button type="button" data-tab="kit" class="tab-btn rounded-lg px-3 py-1.5 font-medium transition">Kit Viral</button>
+          </div>
+          <button id="copy-btn" class="text-xs font-medium border border-edge rounded-lg px-3 py-2 hover:border-cyan/50 transition whitespace-nowrap">
+            Copiar guion completo
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto pr-1">
+          <div id="panel-completo" class="tab-panel space-y-6"></div>
+          <div id="panel-voz" class="tab-panel hidden">
+            <div class="flex items-center gap-2 mb-4 text-xs font-medium text-cyan bg-cyan/10 border border-cyan/30 rounded-full px-3 py-1.5 w-fit">
+              <span id="word-count-badge">🎙️ 0 palabras · ~0s de narración</span>
+            </div>
+            <div id="voice-content" class="border border-edge bg-surface2 rounded-xl p-5 text-sm leading-relaxed text-mute whitespace-pre-wrap"></div>
+          </div>
+          <div id="panel-kit" class="tab-panel hidden">
+            <div id="kit-content" class="border border-edge bg-surface2 rounded-xl p-5 text-sm leading-relaxed text-mute whitespace-pre-wrap"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pro modal -->
+  <div id="pro-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="pro-backdrop" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <div class="relative bg-surface border border-edge rounded-2xl p-7 max-w-md w-full">
+      <button id="pro-close" class="absolute top-4 right-4 text-mute hover:text-ink text-sm">✕</button>
+      <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gold to-amber-300 flex items-center justify-center text-base mb-4">✨</div>
+      <h2 class="font-display text-xl font-semibold mb-1">ViralScript Pro</h2>
+      <p class="text-sm text-mute mb-5">Desbloquea todo el flujo de producción viral, sin límites diarios.</p>
+      <ul class="space-y-3 mb-6 text-sm">
+        <li class="flex gap-2"><span class="text-gold">✓</span><span>Clonador de Links de YouTube — pega la URL y listo, sin copiar transcripciones a mano</span></li>
+        <li class="flex gap-2"><span class="text-gold">✓</span><span>Guiones ilimitados, todos los días</span></li>
+        <li class="flex gap-2"><span class="text-gold">✓</span><span>Exportación directa a CapCut y ElevenLabs</span></li>
+        <li class="flex gap-2"><span class="text-gold">✓</span><span>Historial y biblioteca de guiones guardados</span></li>
+      </ul>
+
+      <!-- TODO: reemplaza esta URL por el checkout real de tu producto en Lemon Squeezy -->
+      <a id="pro-cta" href="https://lemonsqueezy.com" target="_blank" rel="noopener"
+         class="block text-center w-full rounded-xl bg-gradient-to-r from-gold to-amber-300 text-base font-semibold text-sm py-3 hover:opacity-90 transition">
+        Mejorar a Pro — $19/mes
+      </a>
+
+      <div class="mt-5 pt-5 border-t border-edge">
+        <label for="license-input" class="block text-xs font-medium text-mute mb-2">¿Ya tienes licencia o clave maestra? Ingrésala aquí</label>
+        <form id="license-form" class="flex gap-2">
+          <input id="license-input" type="text" placeholder="Pega tu clave aquí"
+            class="flex-1 bg-surface2 border border-edge rounded-lg px-3 py-2 text-sm placeholder-mute/60 focus:border-gold/50 transition" />
+          <button type="submit" class="shrink-0 rounded-lg border border-edge px-3 py-2 text-sm font-medium hover:border-gold/50 transition">Desbloquear</button>
+        </form>
+        <p id="license-msg" class="hidden text-xs mt-2"></p>
+      </div>
+    </div>
+  </div>
+
+<script>
+  let selectedPlatform = null;
+  let selectedTone = null;
+  let currentMode = 'idea';
+  let activeResultTab = 'completo';
+  let textByTab = { completo: '', voz: '', kit: '' };
+  const FREE_LIMIT = 3;
+  let freeUsed = 0;
+  let isPro = false;
+
+  const form = document.getElementById('script-form');
+  const formError = document.getElementById('form-error');
+  const submitBtn = document.getElementById('submit-btn');
+
+  // ---------- Platform / tone selectors ----------
+  const platformButtons = document.querySelectorAll('.platform-btn');
+  const toneButtons = document.querySelectorAll('.tone-btn');
+
+  function paintPlatform() {
+    platformButtons.forEach(btn => {
+      const active = btn.dataset.value === selectedPlatform;
+      btn.className = 'platform-btn text-left rounded-xl border px-4 py-3 transition ' +
+        (active ? 'border-cyan/60 bg-cyan/10' : 'border-edge bg-surface2 hover:border-mute/40');
+    });
+  }
+  function paintTone() {
+    toneButtons.forEach(btn => {
+      const active = btn.dataset.value === selectedTone;
+      btn.className = 'tone-btn rounded-full border px-4 py-2 text-sm transition ' +
+        (active ? 'border-pink/60 bg-pink/10' : 'border-edge bg-surface2 hover:border-mute/40');
+    });
+  }
+  platformButtons.forEach(btn => btn.addEventListener('click', () => { selectedPlatform = btn.dataset.value; paintPlatform(); }));
+  toneButtons.forEach(btn => btn.addEventListener('click', () => { selectedTone = btn.dataset.value; paintTone(); }));
+  paintPlatform();
+  paintTone();
+
+  // ---------- Mode: crear desde idea / clonar video ----------
+  const modeIdeaBtn = document.getElementById('mode-idea-btn');
+  const modeCloneBtn = document.getElementById('mode-clone-btn');
+  const blockIdea = document.getElementById('block-idea');
+  const blockClone = document.getElementById('block-clone');
+  const formSubtitle = document.getElementById('form-subtitle');
+
+  function paintMode() {
+    const isIdea = currentMode === 'idea';
+    modeIdeaBtn.className = 'mode-btn flex-1 rounded-lg py-2 font-medium transition ' + (isIdea ? 'bg-surface text-ink shadow-sm' : 'text-mute hover:text-ink');
+    modeCloneBtn.className = 'mode-btn flex-1 rounded-lg py-2 font-medium transition ' + (!isIdea ? 'bg-surface text-ink shadow-sm' : 'text-mute hover:text-ink');
+    blockIdea.classList.toggle('hidden', !isIdea);
+    blockClone.classList.toggle('hidden', isIdea);
+    formSubtitle.textContent = isIdea
+      ? 'Define la idea y deja que la IA estructure el gancho, el desarrollo y la edición.'
+      : 'Pega un video viral de referencia y clona su ritmo con un tema nuevo.';
+    paintUsage();
+  }
+  modeIdeaBtn.addEventListener('click', () => { currentMode = 'idea'; paintMode(); });
+  modeCloneBtn.addEventListener('click', () => { currentMode = 'clone'; paintMode(); });
+
+  // ---------- Freemium usage ----------
+  function paintUsage() {
+    if (isPro) return;
+    const remaining = Math.max(FREE_LIMIT - freeUsed, 0);
+    document.getElementById('usage-text').textContent = `${remaining}/${FREE_LIMIT} guiones gratis hoy`;
+    submitBtn.textContent = remaining <= 0
+      ? '🔒 Límite alcanzado — Mejorar a Pro'
+      : (currentMode === 'idea' ? 'Generar guion viral' : 'Clonar y generar guion');
+  }
+  paintMode();
+
+  function setProState(active) {
+    isPro = active;
+    const upgradeBtn = document.getElementById('upgrade-btn');
+    if (active) {
+      document.getElementById('usage-text').textContent = '✨ Pro ilimitado';
+      upgradeBtn.classList.add('hidden');
+    } else {
+      upgradeBtn.classList.remove('hidden');
+      paintUsage();
+    }
+  }
+
+  // ---------- Pro modal ----------
+  const proModal = document.getElementById('pro-modal');
+  function openProModal() { proModal.classList.remove('hidden'); }
+  function closeProModal() { proModal.classList.add('hidden'); }
+  document.getElementById('upgrade-btn').addEventListener('click', openProModal);
+  document.getElementById('usage-pill').addEventListener('click', () => { if (!isPro) openProModal(); });
+  document.getElementById('pro-close').addEventListener('click', closeProModal);
+  document.getElementById('pro-backdrop').addEventListener('click', closeProModal);
+
+  // ---------- Verificación de licencia ----------
+  async function verifyLicenseKey(key) {
+    try {
+      const resp = await fetch('/api/generar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify_license', key }),
+      });
+      const data = await resp.json();
+      return !!data.valid;
+    } catch {
+      return false;
+    }
+  }
+
+  document.getElementById('license-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('license-input');
+    const msgEl = document.getElementById('license-msg');
+    const key = input.value.trim();
+    if (!key) return;
+
+    msgEl.className = 'text-xs mt-2 text-mute';
+    msgEl.textContent = 'Verificando...';
+
+    const valid = await verifyLicenseKey(key);
+    if (valid) {
+      localStorage.setItem('viralscript_license_key', key);
+      setProState(true);
+      closeProModal();
+    } else {
+      msgEl.className = 'text-xs mt-2 text-pink';
+      msgEl.textContent = 'Esa clave no es válida. Verifica e intenta de nuevo.';
+    }
+  });
+
+  (async function restoreLicenseOnLoad() {
+    const stored = localStorage.getItem('viralscript_license_key');
+    if (!stored) return;
+    const valid = await verifyLicenseKey(stored);
+    if (valid) setProState(true);
+    else localStorage.removeItem('viralscript_license_key');
+  })();
+
+  // ---------- Result tabs ----------
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const copyBtn = document.getElementById('copy-btn');
+  const copyLabels = { completo: 'Copiar guion completo', voz: 'Copiar voz limpia', kit: 'Copiar kit viral' };
+
+  function paintResultTabs() {
+    tabButtons.forEach(btn => {
+      const active = btn.dataset.tab === activeResultTab;
+      btn.className = 'tab-btn rounded-lg px-3 py-1.5 font-medium transition ' + (active ? 'bg-surface text-ink shadow-sm' : 'text-mute hover:text-ink');
+    });
+    document.getElementById('panel-completo').classList.toggle('hidden', activeResultTab !== 'completo');
+    document.getElementById('panel-voz').classList.toggle('hidden', activeResultTab !== 'voz');
+    document.getElementById('panel-kit').classList.toggle('hidden', activeResultTab !== 'kit');
+    copyBtn.textContent = copyLabels[activeResultTab];
+  }
+  tabButtons.forEach(btn => btn.addEventListener('click', () => { activeResultTab = btn.dataset.tab; paintResultTabs(); }));
+
+  copyBtn.addEventListener('click', async () => {
+    const tabAtClick = activeResultTab;
+    try {
+      await navigator.clipboard.writeText(textByTab[tabAtClick]);
+      copyBtn.textContent = '¡Copiado!';
+    } catch {
+      copyBtn.textContent = 'No se pudo copiar';
+    }
+    setTimeout(() => { copyBtn.textContent = copyLabels[activeResultTab]; }, 2000);
+  });
+
+  // ---------- Formatting helpers ----------
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function inlineFormat(str) {
+    return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, '<strong class="text-ink">$1</strong>');
+  }
+  function extractSection(rawText, key) {
+    const regex = new RegExp('###\\s*' + key + '\\s*([\\s\\S]*?)(?=###\\s*[A-ZÁÉÍÓÚÑ]|$)', 'i');
+    const match = rawText.match(regex);
+    return match ? match[1].trim() : '';
+  }
+  function cleanVoiceText(text) {
+    return text
+      .replace(/\*\*/g, '')
+      .replace(/\d{1,2}:\d{2}\s*-?\s*\d{0,2}:?\d{0,2}/g, '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/^[\s\-–•]*\d+[\.\)]\s*/gm, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function renderResult(rawText) {
+    const ganchos = extractSection(rawText, 'GANCHOS INICIALES');
+    const guion = extractSection(rawText, 'GUION DESARROLLADO');
+    const vozRaw = extractSection(rawText, 'VOZ LIMPIA');
+    const kit = extractSection(rawText, 'KIT VIRAL');
+    const voz = cleanVoiceText(vozRaw);
+
+    textByTab.completo = `GANCHOS INICIALES\n\n${ganchos}\n\nGUION DESARROLLADO\n\n${guion}`;
+    textByTab.voz = voz;
+    textByTab.kit = kit;
+
+    document.getElementById('panel-completo').innerHTML = `
+      <div class="border border-edge bg-surface2 rounded-xl p-5">
+        <div class="flex items-center gap-2 mb-3"><span class="text-sm">🎯</span><h3 class="font-display font-semibold text-sm">1. 3 Ganchos iniciales</h3></div>
+        <div class="text-sm leading-relaxed text-mute whitespace-pre-wrap">${inlineFormat(ganchos || '(sin contenido para esta sección)')}</div>
+      </div>
+      <div class="border border-edge bg-surface2 rounded-xl p-5">
+        <div class="flex items-center gap-2 mb-3"><span class="text-sm">📝</span><h3 class="font-display font-semibold text-sm">2. Guion desarrollado</h3></div>
+        <div class="text-sm leading-relaxed text-mute whitespace-pre-wrap">${inlineFormat(guion || '(sin contenido para esta sección)')}</div>
+      </div>
+    `;
+
+    document.getElementById('voice-content').innerHTML = inlineFormat(voz || '(sin contenido para esta sección)');
+    const wordCount = voz ? voz.split(/\s+/).filter(Boolean).length : 0;
+    const totalSeconds = Math.round((wordCount / 150) * 60);
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    const durationLabel = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+    document.getElementById('word-count-badge').textContent = `🎙️ ${wordCount} palabras · ~${durationLabel} de narración (150 ppm)`;
+
+    document.getElementById('kit-content').innerHTML = inlineFormat(kit || '(sin contenido para esta sección)');
+
+    activeResultTab = 'completo';
+    paintResultTabs();
+  }
+
+  // ---------- State machine ----------
+  function setState(state) {
+    ['empty', 'loading', 'error', 'result'].forEach(s => {
+      document.getElementById('state-' + s).classList.toggle('hidden', s !== state);
+    });
+  }
+
+  const loadingPhrases = [
+    'Analizando el gancho viral...',
+    'Estructurando los puntos de retención...',
+    'Limpiando la voz para TTS...',
+    'Armando el kit de títulos y miniatura...'
+  ];
+  let loadingInterval = null;
+  function startLoadingCycle() {
+    let i = 0;
+    const el = document.getElementById('loading-text');
+    loadingInterval = setInterval(() => {
+      i = (i + 1) % loadingPhrases.length;
+      el.textContent = loadingPhrases[i];
+    }, 1600);
+  }
+  function stopLoadingCycle() { clearInterval(loadingInterval); }
+
+  function buildRequestBody() {
+    const platformBtn = document.querySelector(`.platform-btn[data-value="${selectedPlatform}"]`);
+    const platformLabel = platformBtn.querySelector('span').textContent;
+    const duration = platformBtn.dataset.duration;
+    const base = { platformLabel, duration, tono: selectedTone };
+
+    if (currentMode === 'clone') {
+      return {
+        ...base,
+        mode: 'clone',
+        transcript: document.getElementById('transcript').value.trim(),
+        nuevoTema: document.getElementById('nuevo-tema').value.trim(),
+      };
+    }
+    return { ...base, mode: 'idea', tema: document.getElementById('tema').value.trim() };
+  }
+
+  function showFormError(msg) {
+    formError.textContent = msg;
+    formError.classList.remove('hidden');
+  }
+
+  // ---------- Submit ----------
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    formError.classList.add('hidden');
+
+    if (!isPro && freeUsed >= FREE_LIMIT) { openProModal(); return; }
+
+    if (currentMode === 'idea') {
+      if (!document.getElementById('tema').value.trim()) { showFormError('Escribe el tema o la idea del video.'); return; }
+    } else {
+      if (!document.getElementById('transcript').value.trim()) { showFormError('Pega la transcripción o un link de YouTube.'); return; }
+      if (!document.getElementById('nuevo-tema').value.trim()) { showFormError('Escribe el nuevo tema para aplicar esa estructura.'); return; }
+    }
+    if (!selectedPlatform) { showFormError('Selecciona una plataforma.'); return; }
+    if (!selectedTone) { showFormError('Selecciona un tono.'); return; }
+
+    submitBtn.disabled = true;
+    setState('loading');
+    startLoadingCycle();
+
+    // Timeout generoso (2 min): la extracción de YouTube + la generación con Gemini
+    // pueden tardar más que una llamada simple. No es un corte agresivo, solo una
+    // red de seguridad para que la interfaz nunca quede "pegada" para siempre.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
+
+    try {
+      const response = await fetch('/api/generar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(buildRequestBody()),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Error HTTP ${response.status}`);
+      if (!data.text) throw new Error('El servidor no devolvió texto.');
+
+      renderResult(data.text);
+      if (!isPro) freeUsed++;
+      setState('result');
+    } catch (err) {
+      console.error('Error al generar el guion:', err);
+      const isAbort = err.name === 'AbortError';
+      document.getElementById('error-text').textContent = isAbort
+        ? 'La solicitud tardó demasiado (más de 2 minutos). Intenta de nuevo o revisa los logs de la función en Vercel.'
+        : (err.message || 'Error de conexión con el servidor.');
+      setState('error');
+    } finally {
+      clearTimeout(timeoutId);
+      stopLoadingCycle();
+      submitBtn.disabled = false;
+      paintUsage();
+    }
+  });
+</script>
+</body>
+</html>
