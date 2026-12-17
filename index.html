@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ViralScript · Generador de guiones con IA</title>
+<title>RetenScript · Generador de guiones con IA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -54,7 +54,7 @@
     <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan to-pink flex items-center justify-center text-sm">⚡</div>
-        <span class="font-display font-semibold text-lg tracking-tight">Viral<span class="grad-text">Script</span></span>
+        <span class="font-display font-semibold text-lg tracking-tight">Reten<span class="grad-text">Script</span></span>
       </div>
       <div class="flex items-center gap-2.5">
         <button type="button" id="history-btn" class="flex items-center gap-1 text-xs font-medium bg-surface2 border border-edge rounded-full px-3 py-1.5 hover:border-cyan/50 transition">
@@ -229,7 +229,7 @@
     <div class="relative bg-surface border border-edge rounded-2xl p-7 max-w-md w-full">
       <button id="pro-close" class="absolute top-4 right-4 text-mute hover:text-ink text-sm">✕</button>
       <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gold to-amber-300 flex items-center justify-center text-base mb-4">✨</div>
-      <h2 class="font-display text-xl font-semibold mb-1">ViralScript Pro</h2>
+      <h2 class="font-display text-xl font-semibold mb-1">RetenScript Pro</h2>
       <p class="text-sm text-mute mb-5">Desbloquea todo el flujo de producción viral, sin límites diarios.</p>
       <ul class="space-y-3 mb-6 text-sm">
         <li class="flex gap-2"><span class="text-gold">✓</span><span>Clonador de Links de YouTube — pega la URL y listo, sin copiar transcripciones a mano</span></li>
@@ -457,7 +457,7 @@
     });
   }
   function openHistoryEntry(item) {
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    cancelVoicePlayback();
     if (item.request) {
       currentMode = item.request.mode === 'clone' ? 'clone' : 'idea';
       if (currentMode === 'clone') {
@@ -544,31 +544,98 @@
     copyBtn.textContent = copyLabels[activeResultTab];
   }
   tabButtons.forEach(btn => btn.addEventListener('click', () => {
-    if (activeResultTab === 'voz' && btn.dataset.tab !== 'voz' && window.speechSynthesis) window.speechSynthesis.cancel();
+    if (activeResultTab === 'voz' && btn.dataset.tab !== 'voz') cancelVoicePlayback();
     activeResultTab = btn.dataset.tab;
     paintResultTabs();
   }));
 
   document.getElementById('prompts-upgrade-btn').addEventListener('click', openProModal);
 
+  let speechPlaybackId = 0;
+  function cancelVoicePlayback() {
+    speechPlaybackId += 1;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+
   document.getElementById('speak-btn').addEventListener('click', () => {
+    cancelVoicePlayback();
     if (!textByTab.voz) return;
     if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
       document.getElementById('speak-btn').textContent = 'La lectura de voz no está disponible';
       setTimeout(() => { document.getElementById('speak-btn').textContent = '🔊 Escuchar voz'; }, 2200);
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new window.SpeechSynthesisUtterance(textByTab.voz);
-    utterance.lang = 'es-ES';
-    window.speechSynthesis.speak(utterance);
+
+    const synthesis = window.speechSynthesis;
+    const playbackId = speechPlaybackId;
+    const sentences = (textByTab.voz.match(/[^.!?]+[.!?]+|[^.!?]+/g) || [])
+      .map(sentence => sentence.trim())
+      .filter(Boolean);
+    if (!sentences.length) return;
+
+    let voicesChangedHandler = null;
+    let voiceWaitTimeout = null;
+    function clearVoiceWait() {
+      if (voicesChangedHandler) synthesis.removeEventListener('voiceschanged', voicesChangedHandler);
+      if (voiceWaitTimeout !== null) clearTimeout(voiceWaitTimeout);
+      voicesChangedHandler = null;
+      voiceWaitTimeout = null;
+    }
+
+    function startSentenceQueue(voices) {
+      clearVoiceWait();
+      if (playbackId !== speechPlaybackId) return;
+
+      const spanishVoice = voices.find(v => v.lang.startsWith('es'));
+      let sentenceIndex = 0;
+      function speakNextSentence() {
+        if (playbackId !== speechPlaybackId || sentenceIndex >= sentences.length) return;
+
+        const utterance = new window.SpeechSynthesisUtterance(sentences[sentenceIndex++]);
+        utterance.lang = 'es-ES';
+        if (spanishVoice) utterance.voice = spanishVoice;
+
+        let finished = false;
+        utterance.onend = () => {
+          if (finished) return;
+          finished = true;
+          speakNextSentence();
+        };
+        utterance.onerror = (event) => {
+          if (finished) return;
+          finished = true;
+          if (playbackId !== speechPlaybackId || event.error === 'canceled' || event.error === 'interrupted') return;
+          speakNextSentence();
+        };
+
+        synthesis.speak(utterance);
+      }
+
+      speakNextSentence();
+    }
+
+    const availableVoices = synthesis.getVoices();
+    if (availableVoices.length) {
+      startSentenceQueue(availableVoices);
+      return;
+    }
+
+    voicesChangedHandler = () => {
+      const loadedVoices = synthesis.getVoices();
+      if (loadedVoices.length) startSentenceQueue(loadedVoices);
+    };
+    synthesis.addEventListener('voiceschanged', voicesChangedHandler);
+    voiceWaitTimeout = setTimeout(() => {
+      startSentenceQueue(synthesis.getVoices());
+    }, 2000);
+
+    // Recheck after registering in case voices loaded between the first check and listener setup.
+    const newlyLoadedVoices = synthesis.getVoices();
+    if (newlyLoadedVoices.length) startSentenceQueue(newlyLoadedVoices);
   });
-  document.getElementById('stop-speech-btn').addEventListener('click', () => {
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
-  });
-  window.addEventListener('pagehide', () => {
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
-  });
+
+  document.getElementById('stop-speech-btn').addEventListener('click', cancelVoicePlayback);
+  window.addEventListener('pagehide', cancelVoicePlayback);
 
   copyBtn.addEventListener('click', async () => {
     const tabAtClick = activeResultTab;
