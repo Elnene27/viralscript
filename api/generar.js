@@ -4,9 +4,24 @@ export const config = {
 
 const MODEL_NAME = 'gemini-3.8-flash';
 
-const SYSTEM_INSTRUCTION = `Eres un guionista viral de talla mundial y estratega de contenido para TikTok, Instagram Reels y YouTube. No solo escribes guiones: entregas un kit de producción completo, listo para grabar, narrar con voz IA y publicar con un título de alto CTR.
+// Memoria temporal en el servidor para bloquear abusos por IP aunque borren cookies
+const ipUsageMap = new Map();
+const MAX_FREE_PER_DAY = 3;
 
-Responde SIEMPRE y EXCLUSIVAMENTE con esta estructura exacta, usando estos cuatro encabezados literales (en mayúsculas, precedidos por "### "), sin introducciones ni despedidas fuera de ellos:
+function checkAndIncrementIpLimit(ip) {
+  const today = new Date().toISOString().slice(0, 10);
+  const key = `${ip}_${today}`;
+  const current = ipUsageMap.get(key) || 0;
+  if (current >= MAX_FREE_PER_DAY) {
+    return { allowed: false, count: current };
+  }
+  ipUsageMap.set(key, current + 1);
+  return { allowed: true, count: current + 1 };
+}
+
+const SYSTEM_INSTRUCTION = `Eres un guionista viral de talla mundial, director creativo de canales faceless y estratega de retención para TikTok, Instagram Reels y YouTube.
+
+Responde SIEMPRE y EXCLUSIVAMENTE con esta estructura exacta, usando estos cinco encabezados literales (en mayúsculas, precedidos por "### "), sin introducciones ni despedidas fuera de ellos:
 
 ### GANCHOS INICIALES
 3 ganchos distintos para los primeros 3 segundos, numerados del 1 al 3. Cada uno con la frase lista para grabar y, entre paréntesis, el gatillo psicológico que usa (curiosidad, conflicto, promesa, shock, etc).
@@ -15,7 +30,10 @@ Responde SIEMPRE y EXCLUSIVAMENTE con esta estructura exacta, usando estos cuatr
 El guion completo dividido en bloques de tiempo (0:00-0:15, 0:15-0:30, etc), marcando en cada bloque un punto de retención. Ajusta la cantidad de bloques a la duración real de la plataforma indicada.
 
 ### VOZ LIMPIA
-ÚNICAMENTE el texto que se debe narrar en voz alta, en párrafos corridos y en orden. SIN marcas de tiempo, SIN asteriscos, SIN acotaciones entre paréntesis ni direcciones de cámara. Debe poder copiarse y pegarse directo en un generador de voz (TTS) como ElevenLabs o en el editor CapCut, sin ninguna edición manual.
+ÚNICAMENTE el texto que se debe narrar en voz alta, en párrafos corridos y en orden. SIN marcas de tiempo, SIN asteriscos, SIN acotaciones entre paréntesis ni direcciones de cámara. Listo para pegar en CapCut o ElevenLabs.
+
+### PROMPTS VISUALES
+Para cada bloque de tiempo del guion, entrega un prompt detallado en INGLÉS listo para copiar y pegar en Midjourney, Leonardo AI, Kling o Sora (incluyendo estilo cinematográfico, iluminación, ángulo de cámara y formato 9:16 o 16:9 según la plataforma). Numéralos por escena.
 
 ### KIT VIRAL
 Lista numerada de 3 títulos alternativos de alto CTR (menos de 60 caracteres cada uno). Después, en una línea que empiece con "Miniatura:", describe una idea visual concreta y de alto contraste para la miniatura (qué se muestra, expresión facial, texto superpuesto).
@@ -27,7 +45,7 @@ function getYoutubeVideoId(rawUrl) {
     const u = new URL(rawUrl.trim().startsWith('http') ? rawUrl.trim() : `https://${rawUrl.trim()}`);
     const host = u.hostname.replace(/^www\./, '');
     if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
+    if (host === 'youtube.com' || host === 'https://youtube.com') {
       if (u.pathname === '/watch') return u.searchParams.get('v');
       const shorts = u.pathname.match(/^\/shorts\/([^/?]+)/);
       if (shorts) return shorts[1];
@@ -46,15 +64,17 @@ function looksLikeYoutubeUrl(text) {
 
 async function verifyLicenseKey(key) {
   if (!key || typeof key !== 'string') return false;
+  const trimmed = key.trim();
+  if (!trimmed) return false;
 
-  if (process.env.MASTER_KEY && key === process.env.MASTER_KEY) {
+  if (process.env.MASTER_KEY && trimmed === process.env.MASTER_KEY.trim()) {
     return true;
   }
 
   try {
     const params = new URLSearchParams();
-    params.append('license_key', key);
-    const resp = await fetch('https://api.lemonsqueezy.com/v1/licenses/validate', {
+    params.append('license_key', trimmed);
+    const resp = await fetch('https://lemonsqueezy.com', {
       method: 'POST',
       headers: {
         Accept: 'application/json',
@@ -84,10 +104,25 @@ export default async function handler(req, res) {
   }
 
   if (!process.env.GEMINI_API_KEY) {
-    return res.status(500).json({ error: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Vercel.' });
+    return res.status(500).json({ error: 'Falta configurar GEMINI_API_KEY en Vercel.' });
   }
 
-  const { mode, tema, nuevoTema, transcript, platformLabel, duration, tono } = body;
+  const isPro = await verifyLicenseKey(body.licenseKey);
+
+  // Seguridad estricta por IP si NO es Pro (evita que borren cookies para tener usos infinitos)
+  if (!isPro) {
+    const forwarded = req.headers['x-forwarded-for'];
+    const clientIp = forwarded ? forwarded.split(',')[0].trim() : req.socket?.remoteAddress || 'unknown';
+    const limitCheck = checkAndIncrementIpLimit(clientIp);
+    if (!limitCheck.allowed) {
+      return res.status(403).json({
+        error: 'Has alcanzado tus 3 pruebas gratuitas de hoy. Actualiza a ViralScript Pro para acceso ilimitado.',
+        limitReached: true,
+      });
+    }
+  }
+
+  const { mode, tema, nuevoTema, transcript, customStyle, platformLabel, duration, tono } = body;
 
   if (mode !== 'idea' && mode !== 'clone') {
     return res.status(400).json({ error: 'Falta el modo (idea o clone).' });
@@ -95,6 +130,16 @@ export default async function handler(req, res) {
   if (!platformLabel || !duration || !tono) {
     return res.status(400).json({ error: 'Faltan datos de plataforma o tono.' });
   }
+
+  // Bloqueo de funciones exclusivas Pro en el servidor
+  if (customStyle && customStyle.trim() && !isPro) {
+    return res.status(403).json({ error: 'El Clonador de Estilo Personal ("Mi Voz") es exclusivo de ViralScript Pro.' });
+  }
+
+  const styleInstruction =
+    isPro && customStyle && customStyle.trim()
+      ? `\n\nESTILO PERSONAL OBLIGATORIO ("MI VOZ"): Imita fielmente el vocabulario, muletillas, tono y ritmo de escritura de estos guiones de ejemplo del creador:\n"""\n${customStyle.trim().slice(0, 4000)}\n"""`
+      : '';
 
   const userParts = [];
 
@@ -107,7 +152,7 @@ export default async function handler(req, res) {
       if (!videoId) {
         return res.status(400).json({ error: 'No se pudo identificar el video en esa URL de YouTube.' });
       }
-      const cleanYoutubeUrl = `https://www.youtube.com/watch?v=${videoId}`;
+      const cleanYoutubeUrl = `https://youtube.com{videoId}`;
 
       userParts.push({
         fileData: {
@@ -115,21 +160,21 @@ export default async function handler(req, res) {
         },
       });
       userParts.push({
-        text: `Modo: Clonar estructura viral.\n\nAnaliza el video de YouTube adjunto (su ritmo, ganchos, cadencia y estructura de retención).\n\nNuevo tema a aplicar: "${nuevoTema}"\nPlataforma: ${platformLabel} (duración objetivo: ${duration})\nTono: ${tono}\n\nGenera un guion 100% original sobre el nuevo tema aplicando esa misma estructura ganadora, siguiendo exactamente la estructura de 4 secciones indicada en tus instrucciones.`,
+        text: `Modo: Clonar estructura viral.\n\nAnaliza el video de YouTube adjunto (su ritmo, ganchos, cadencia y estructura de retención).\n\nNuevo tema a aplicar: "${nuevoTema}"\nPlataforma: ${platformLabel} (duración objetivo: ${duration})\nTono: ${tono}${styleInstruction}\n\nGenera un guion 100% original sobre el nuevo tema aplicando esa misma estructura ganadora, siguiendo exactamente la estructura de 5 secciones indicada en tus instrucciones.`,
       });
     } else {
       userParts.push({
-        text: `Modo: Clonar estructura viral.\n\nTranscripción del video viral de referencia:\n"""\n${transcript}\n"""\n\nNuevo tema a aplicar: "${nuevoTema}"\nPlataforma: ${platformLabel} (duración objetivo: ${duration})\nTono: ${tono}\n\nAnaliza el ritmo y la estructura del video de referencia y genera un guion 100% original sobre el nuevo tema, siguiendo la estructura de 4 secciones indicada en tus instrucciones.`,
+        text: `Modo: Clonar estructura viral.\n\nTranscripción del video viral de referencia:\n"""\n${transcript}\n"""\n\nNuevo tema a aplicar: "${nuevoTema}"\nPlataforma: ${platformLabel} (duración objetivo: ${duration})\nTono: ${tono}${styleInstruction}\n\nAnaliza el ritmo y la estructura del video de referencia y genera un guion 100% original sobre el nuevo tema, siguiendo la estructura de 5 secciones indicada en tus instrucciones.`,
       });
     }
   } else {
     if (!tema) return res.status(400).json({ error: 'Falta el tema del video.' });
     userParts.push({
-      text: `Tema del video: "${tema}"\nPlataforma: ${platformLabel} (duración objetivo: ${duration})\nTono: ${tono}\n\nGenera el guion siguiendo exactamente la estructura de 4 secciones indicada en tus instrucciones.`,
+      text: `Tema del video: "${tema}"\nPlataforma: ${platformLabel} (duración objetivo: ${duration})\nTono: ${tono}${styleInstruction}\n\nGenera el guion siguiendo exactamente la estructura de 5 secciones indicada en tus instrucciones.`,
     });
   }
 
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${process.env.GEMINI_API_KEY}`;
+  const apiUrl = `https://googleapis.com{MODEL_NAME}:generateContent?key=${process.env.GEMINI_API_KEY}`;
 
   try {
     const geminiResp = await fetch(apiUrl, {
@@ -153,7 +198,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: 'Gemini no devolvió texto en la respuesta.' });
     }
 
-    return res.status(200).json({ text });
+    return res.status(200).json({ text, isPro });
   } catch (err) {
     console.error('Error llamando a Gemini:', err);
     return res.status(500).json({ error: err.message || 'Error interno al generar el guion.' });
